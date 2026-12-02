@@ -1,10 +1,48 @@
 const Consent = require('../models/Consent');
 
-// GET /api/consents
+// GET /api/consents?category=marketing&granted=true&limit=50
 exports.getConsents = async (req, res, next) => {
   try {
-    const consents = await Consent.find().sort({ recordedAt: -1 });
+    const filter = {};
+    if (req.query.category) filter.category = req.query.category;
+    if (req.query.granted === 'true' || req.query.granted === 'false') {
+      filter.granted = req.query.granted === 'true';
+    }
+
+    const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
+
+    const consents = await Consent.find(filter).sort({ recordedAt: -1 }).limit(limit);
     res.json(consents);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/consents/summary  ->  { marketing: { granted, withdrawn }, ... }
+exports.getSummary = async (req, res, next) => {
+  try {
+    const rows = await Consent.aggregate([
+      {
+        $group: {
+          _id: { category: '$category', granted: '$granted' },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const summary = {};
+    Consent.CATEGORIES.forEach((c) => {
+      summary[c] = { granted: 0, withdrawn: 0 };
+    });
+
+    rows.forEach((row) => {
+      const bucket = summary[row._id.category];
+      if (bucket) {
+        bucket[row._id.granted ? 'granted' : 'withdrawn'] = row.count;
+      }
+    });
+
+    res.json(summary);
   } catch (err) {
     next(err);
   }
