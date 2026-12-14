@@ -1,0 +1,164 @@
+  <div class="flex items-center justify-between mb-6">
+  <h1 class="text-3xl font-bold text-gray-800">Consent</h1>
+  <button
+    type="button"
+    (click)="showForm = !showForm"
+    class="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-700 cursor-pointer"
+  >
+    {{ showForm ? 'Cancel' : 'Record consent' }}
+  </button>
+</div>
+
+@if (errorMessage) {
+  <div class="mb-6 p-4 rounded-lg bg-red-50 text-red-700 border border-red-200">
+    {{ errorMessage }}
+  </div>
+}
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+  @for (c of categories; track c.key) {
+    <div class="bg-white p-6 rounded-lg shadow-md">
+      <h3 class="text-lg font-semibold text-gray-600">{{ c.label }}</h3>
+      <p class="text-3xl font-bold text-green-600">{{ percent(c.key) }}%</p>
+      <p class="text-sm text-gray-500 mt-1">
+        {{ grantedCount(c.key) }} granted · {{ withdrawnCount(c.key) }} withdrawn
+      </p>
+      <div class="h-2 bg-gray-100 rounded-full mt-3 overflow-hidden">
+        <div class="h-full bg-green-500" [style.width.%]="percent(c.key)"></div>
+      </div>
+    </div>
+  }
+</div>
+
+@if (showForm) {
+  <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Record consent</h3>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Subject email</label>
+        <input
+          [(ngModel)]="newConsent.subjectEmail"
+          name="subjectEmail"
+          type="email"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2"
+        />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Category</label>
+        <select
+          [(ngModel)]="newConsent.category"
+          name="category"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2"
+        >
+          @for (c of categories; track c.key) {
+            <option [value]="c.key">{{ c.label }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Consent</label>
+        <select
+          [(ngModel)]="newConsent.granted"
+          name="granted"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2"
+        >
+          <option [ngValue]="true">Granted</option>
+          <option [ngValue]="false">Withdrawn</option>
+        </select>
+      </div>
+    </div>
+
+    @if (formError) {
+      <p class="text-sm text-red-600 mb-3">{{ formError }}</p>
+    }
+
+    <button
+      type="button"
+      (click)="create()"
+      [disabled]="saving"
+      class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+    >
+      {{ saving ? 'Saving…' : 'Save' }}
+    </button>
+  </div>
+}
+
+<div class="flex flex-wrap gap-4 mb-4">
+  <div>
+    <label class="block text-sm font-medium text-gray-600 mb-1">Category</label>
+    <select
+      [ngModel]="categoryFilter"
+      (ngModelChange)="onCategoryFilter($event)"
+      class="border border-gray-300 rounded-lg px-3 py-2 bg-white"
+    >
+      <option value="">All</option>
+      @for (c of categories; track c.key) {
+        <option [value]="c.key">{{ c.label }}</option>
+      }
+    </select>
+  </div>
+  <div>
+    <label class="block text-sm font-medium text-gray-600 mb-1">Consent</label>
+    <select
+      [ngModel]="grantedFilter"
+      (ngModelChange)="onGrantedFilter($event)"
+      class="border border-gray-300 rounded-lg px-3 py-2 bg-white"
+    >
+      <option value="">All</option>
+      <option value="true">Granted</option>
+      <option value="false">Withdrawn</option>
+    </select>
+  </div>
+</div>
+
+<div class="bg-white rounded-lg shadow-md overflow-x-auto">
+  <table class="w-full text-left">
+    <thead class="bg-gray-50 text-sm text-gray-600">
+      <tr>
+        <th class="px-6 py-3 font-semibold">Subject</th>
+        <th class="px-6 py-3 font-semibold">Category</th>
+        <th class="px-6 py-3 font-semibold">Consent</th>
+        <th class="px-6 py-3 font-semibold">Recorded</th>
+        <th class="px-6 py-3 font-semibold">Action</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100">
+      @for (record of records; track record._id) {
+        <tr>
+          <td class="px-6 py-4 font-medium text-gray-800">{{ record.subjectEmail }}</td>
+          <td class="px-6 py-4 text-gray-600">{{ categoryLabel(record.category) }}</td>
+          <td class="px-6 py-4">
+            <span
+              class="px-3 py-1 rounded-full text-sm font-medium"
+              [class]="record.granted ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
+            >
+              {{ record.granted ? 'Granted' : 'Withdrawn' }}
+            </span>
+          </td>
+          <td class="px-6 py-4 text-gray-600 whitespace-nowrap">
+            {{ record.recordedAt | date: 'yyyy-MM-dd HH:mm' }}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <button
+              type="button"
+              (click)="toggle(record)"
+              class="text-sm hover:underline cursor-pointer"
+              [class]="record.granted ? 'text-red-600' : 'text-green-600'"
+            >
+              {{ record.granted ? 'Withdraw' : 'Grant' }}
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+            {{ loading ? 'Loading…' : 'No consent records found.' }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<p class="text-sm text-gray-500 mt-3">Showing the 50 most recent records.</p>
